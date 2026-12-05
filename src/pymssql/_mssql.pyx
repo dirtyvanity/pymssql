@@ -1088,9 +1088,9 @@ cdef class MSSQLConnection:
             if not isinstance(value, datetime.datetime):
                 raise TypeError(f'value can only be a datetime.datetime, got {type(value)}')
             t = value.strftime(f'{value.year:04}-%m-%d %H:%M:%S.%f')
-            tz = value.strftime('%Z')
-            if tz:
-                t = f"{t} {tz[3:]}"
+            if value.utcoffset():
+                tz = value.strftime('%z')
+                t = f"{t} {tz[:3]}:{tz[3:]}"
             value = t.encode(self.charset)
             dbtype[0] = SQLCHAR
 
@@ -2172,7 +2172,10 @@ cdef _quote_simple_value(value, use_datetime2=False, charset='utf8'):
 
     if isinstance(value, datetime.datetime):
         t = value.strftime(f'{value.year:04}-%m-%d %H:%M:%S.')
-        tz = value.strftime('%Z')[3:]
+        tz = ''
+        if value.utcoffset():
+            tz = value.strftime('%z')
+            tz = f'{tz[:3]}:{tz[3:]}'
         if use_datetime2 or tz or isinstance(value, datetime2):
             t += value.strftime('%f')
         else:

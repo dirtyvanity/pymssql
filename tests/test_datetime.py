@@ -269,3 +269,16 @@ class Test_DATETIMEOFFSET(TestCaseDATETIME2):
         assert isinstance(res, datetime.datetime)
         assert res.strftime('%z') != ''
         assert res == testval
+
+    def test_insert_select_named_tz(self):
+        # #889: a tzinfo whose name is not 'UTC+HH:MM' keeps its offset
+        testval = datetime.datetime(2024, 1, 29, 1, 2, 3, 123145,
+                    tzinfo=datetime.timezone(datetime.timedelta(hours=-6), 'CST'))
+        self.conn.execute_non_query(
+            f"INSERT INTO {self.table_name} (id, DateCreated) VALUES (%s, %s)",
+            (23, testval))
+        self.conn.execute_query(
+            f'select DateCreated from {self.table_name} where id = 23')
+        res = tuple(self.conn)[0][0]
+        assert res == testval
+        assert res.utcoffset() == datetime.timedelta(hours=-6)

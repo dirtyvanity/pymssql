@@ -362,6 +362,19 @@ class TestDateTimeConversion:
                             assert res == 0
                             assert input == proc.parameters['@out']
 
+    def test_datetimeoffset_named_tz(self, mssql_conn):
+        # #889: a tzinfo whose name is not 'UTC+HH:MM' keeps its offset
+        tz = datetime.timezone(datetime.timedelta(hours=-6), 'CST')
+        input = datetime.datetime(2024, 1, 29, 1, 2, 3, 123145, tzinfo=tz)
+        with stored_proc(mssql_conn, 'datetimeoffset') as proc_name:
+            proc = mssql_conn.init_procedure(proc_name)
+            proc.bind(input, _mssql.SQLDATETIMEOFFSET, '@inp')
+            proc.bind(None, _mssql.SQLDATETIMEOFFSET, '@out', output=True)
+            res = proc.execute()
+            assert res == 0
+            assert input == proc.parameters['@out']
+            assert proc.parameters['@out'].utcoffset() == datetime.timedelta(hours=-6)
+
 
 @pytest.mark.mssql_server_required
 class TestCallProcFancy(unittest.TestCase):

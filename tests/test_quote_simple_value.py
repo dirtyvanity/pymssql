@@ -151,3 +151,33 @@ def test_datetime_tz(val):
     assert res == f"'{val.year:04}-{val.month:02d}-{val.day:02d}" \
                   f" {val.hour:02d}:{val.minute:02d}:{val.second:02d}" \
                   f".{val.microsecond:06}{val.strftime('%Z')[3:]}'".encode()
+
+
+class _NamedOffset(datetime.tzinfo):
+    """tzinfo with a name that is not 'UTC+HH:MM', like zoneinfo or pendulum."""
+
+    def __init__(self, offset, name):
+        self._offset = offset
+        self._name = name
+
+    def utcoffset(self, dt):
+        return self._offset
+
+    def tzname(self, dt):
+        return self._name
+
+    def dst(self, dt):
+        return datetime.timedelta(0)
+
+
+@pytest.mark.parametrize('tzinfo, offset', (
+                         (datetime.timezone(datetime.timedelta(hours=1), 'CET'), '+01:00'),
+                         (_NamedOffset(datetime.timedelta(hours=-6), 'CST'), '-06:00'),
+                         (_NamedOffset(datetime.timedelta(hours=13), 'NZDT'), '+13:00'),
+                         (_NamedOffset(datetime.timedelta(hours=13), '+13:00'), '+13:00'),
+                         (datetime.timezone(datetime.timedelta(hours=-3, minutes=-30)), '-03:30')))
+def test_datetime_tz_name(tzinfo, offset):
+    # #889: the offset must come from utcoffset(), not from the zone name
+    val = datetime.datetime(2024, 3, 29, 1, 2, 3, 123145, tzinfo=tzinfo)
+    res = quote_simple_value(val)
+    assert res == f"'2024-03-29 01:02:03.123145{offset}'".encode()
